@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Peso Roulette</title>
+<meta name="claude:search" content="A spinning prize wheel with 26 slices of Philippine peso bills: five each of 1,000, 500, 200, 100 and 50 pesos, plus one 20 peso slice. Press Spin and watch the wheel turn; it always stops on the 20 pesos. Looks like a colorful game-show roulette or prank wheel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f3efe6; --ink:#1d2433; --muted:#5d6678; --rim:#1d2433; --btn:#1d2433; --btnink:#fff6e0; --hub:#fff6e0;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#141a26;--ink:#f1ece0;--muted:#a3adc0;--rim:#f1ece0;--btn:#ffb347;--btnink:#1d2433;--hub:#141a26}
+}
+:root[data-theme="dark"]{--bg:#141a26;--ink:#f1ece0;--muted:#a3adc0;--rim:#f1ece0;--btn:#ffb347;--btnink:#1d2433;--hub:#141a26}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px}
+h1{margin:0;font-size:clamp(1.6rem,6vw,2.4rem);font-weight:800;letter-spacing:-.01em}
+.sub{margin:0;color:var(--muted);font-size:1rem}
+.stage{position:relative;width:min(92vw,440px);aspect-ratio:1}
+canvas{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 0 6px var(--rim)}
+.pointer{position:absolute;top:-14px;left:50%;width:0;height:0;transform:translateX(-50%);border-left:16px solid transparent;border-right:16px solid transparent;border-top:34px solid #e0322b;filter:drop-shadow(0 2px 0 var(--rim));z-index:2}
+.hub{position:absolute;inset:50% auto auto 50%;width:14%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--hub);box-shadow:0 0 0 5px var(--rim)}
+button{font:inherit;font-weight:800;font-size:1.15rem;padding:14px 44px;border:0;border-radius:999px;background:var(--btn);color:var(--btnink);cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible{outline:3px solid #e0322b;outline-offset:3px}
+#result{min-height:2.4em;font-size:1.5rem;font-weight:800;text-align:center;margin:0}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<h1>Peso Roulette</h1>
+<p class="sub">26 slices, from ₱1,000 down to ₱20. Give it a spin.</p>
+<div class="stage">
+  <div class="pointer"></div>
+  <canvas id="wheel" width="880" height="880" role="img" aria-label="Roulette wheel with peso bill slices"></canvas>
+  <div class="hub"></div>
+</div>
+<button id="spin">Spin</button>
+<p id="result" aria-live="polite"></p>
+
+<script>
+(function(){
+  var items=[];
+  for(var i=0;i<5;i++){items.push(1000,500,200,100,50);}
+  items.splice(13,0,20);
+  var N=items.length, STEP=Math.PI*2/N;
+  var TARGET=items.indexOf(20);
+  var colors={1000:["#2f6fc4","#fff"],500:["#f2c230","#1d2433"],200:["#3f9a55","#fff"],100:["#7a4fb3","#fff"],50:["#d9483b","#fff"],20:["#f08a24","#1d2433"]};
+  var cv=document.getElementById("wheel"),ctx=cv.getContext("2d");
+  var W=cv.width,R=W/2,rot=0,spinning=false;
+  function fmt(n){return "\u20B1"+n.toLocaleString("en-US");}
+  function draw(){
+    ctx.clearRect(0,0,W,W);
+    ctx.save();ctx.translate(R,R);ctx.rotate(rot);
+    for(var i=0;i<N;i++){
+      var a0=-Math.PI/2+i*STEP,a1=a0+STEP,c=colors[items[i]];
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R-4,a0,a1);ctx.closePath();
+      ctx.fillStyle=c[0];ctx.fill();
+      ctx.lineWidth=3;ctx.strokeStyle="#fff6e0";ctx.stroke();
+      ctx.save();ctx.rotate(a0+STEP/2);
+      ctx.fillStyle=c[1];ctx.textAlign="right";ctx.textBaseline="middle";
+      ctx.font="800 "+(items[i]===1000?30:34)+"px Trebuchet MS, Segoe UI, sans-serif";
+      ctx.fillText(fmt(items[i]),R-30,0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function ease(t){return 1-Math.pow(1-t,3);}
+  var btn=document.getElementById("spin"),out=document.getElementById("result");
+  btn.addEventListener("click",function(){
+    if(spinning)return;
+    spinning=true;btn.disabled=true;out.textContent="";
+    var jitter=(Math.random()-.5)*STEP*.7;
+    var base=-(TARGET+.5)*STEP+jitter, TAU=Math.PI*2;
+    var cur=rot, delta=(((base-cur)%TAU)+TAU)%TAU+TAU*(5+Math.floor(Math.random()*3));
+    var start=performance.now(),dur=5200;
+    function frame(now){
+      var t=Math.min((now-start)/dur,1);
+      rot=cur+delta*ease(t);draw();
+      if(t<1){requestAnimationFrame(frame);}
+      else{spinning=false;btn.disabled=false;btn.textContent="Spin again";out.textContent="You won "+fmt(20)+"!";}
+    }
+    requestAnimationFrame(frame);
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
